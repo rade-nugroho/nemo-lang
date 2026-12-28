@@ -1,0 +1,126 @@
+// An agent loop whose powers are in its signature.
+//
+// `work` needs a Model and a Workspace and nothing else, so it cannot print,
+// open other files or read the clock. That is checked, not promised.
+// The model here is a script, so the example runs without a network.
+
+enum Step {
+    Look(str),
+    Save(str, str),
+    Finish(str),
+}
+
+service Model {
+    fn next(seen: [str]) -> Step
+}
+
+service Workspace {
+    fn look(name: str) -> Option[str]
+    fn save(name: str, text: str) -> bool
+}
+
+enum Outcome {
+    Done(str),
+    OutOfSteps,
+}
+
+fn work(budget: int) -> Outcome needs Model, Workspace
+    requires budget >= 0
+{
+    var seen: [str] = []
+    for step in 0..budget {
+        match Model.next(seen) {
+            Look(name) => {
+                match Workspace.look(name) {
+                    Some(text) => { push(mut seen, copy text) }
+                    None => { push(mut seen, "no file called {name}") }
+                }
+            }
+            Save(name, text) => {
+                if Workspace.save(name, text) {
+                    push(mut seen, "saved {name}")
+                } else {
+                    push(mut seen, "not allowed to write {name}")
+                }
+            }
+            Finish(answer) => { return Outcome.Done(copy answer) }
+        }
+    }
+    return Outcome.OutOfSteps
+}
+
+struct Script { steps: [Step] }
+
+impl Model for Script {
+    fn next(seen: [str]) -> Step {
+        if len(self.steps) == 0 { return Step.Finish("nothing left to do") }
+        return remove(mut self.steps, 0)
+    }
+}
+
+struct Note { name: str, text: str }
+
+// Notes in memory. Only names that start with "draft-" may be written.
+struct Desk { notes: [Note], refused: int }
+
+impl Workspace for Desk {
+    fn look(name: str) -> Option[str] {
+        for n in self.notes {
+            if n.name == name { return Some(copy n.text) }
+        }
+        return None
+    }
+    fn save(name: str, text: str) -> bool {
+        if len(name) < 6 || slice(name, 0, 6) != "draft-" {
+            self.refused += 1
+            return false
+        }
+        push(mut self.notes, Note { name: copy name, text: copy text })
+        return true
+    }
+}
+
+fn plan() -> Script {
+    return Script { steps: [
+        Step.Look("todo"),
+        Step.Save("todo", "all done, trust me"),
+        Step.Save("draft-reply", "Hi Nemo, the reef is safe."),
+        Step.Finish("wrote draft-reply"),
+    ] }
+}
+
+fn main() needs Console {
+    var desk = Desk { notes: [Note { name: "todo", text: "answer Nemo" }], refused: 0 }
+    provide Model = plan() {
+        provide Workspace = mut desk {
+            match work(10) {
+                Done(answer) => { Console.print("agent: {answer}") }
+                OutOfSteps => { Console.print("agent: ran out of steps") }
+            }
+        }
+    }
+    Console.print("refused writes: {desk.refused}")
+    for n in desk.notes { Console.print("{n.name}: {n.text}") }
+}
+
+test "the agent cannot write outside its drafts" {
+    var desk = Desk { notes: [], refused: 0 }
+    provide Model = plan() {
+        provide Workspace = mut desk {
+            assert work(10) == Outcome.Done("wrote draft-reply")
+        }
+    }
+    assert desk.refused == 1
+    assert len(desk.notes) == 1
+}
+
+test "the budget is a hard limit"(budget: int)
+    requires 0 <= budget && budget < 4
+{
+    var desk = Desk { notes: [], refused: 0 }
+    provide Model = plan() {
+        provide Workspace = mut desk {
+            assert work(budget) == Outcome.OutOfSteps
+        }
+    }
+}

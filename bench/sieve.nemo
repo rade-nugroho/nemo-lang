@@ -1,0 +1,26 @@
+fn count(limit: int) -> int
+    requires limit >= 2
+{
+    var composite: [bool] = []
+    for i in 0..limit { push(mut composite, false) }
+    var found = 0
+    for i in 2..limit {
+        if !composite[i] {
+            found += 1
+            var j = i * i
+            while j < limit
+                invariant j >= 0
+            {
+                composite[j] = true
+                j += i
+            }
+        }
+    }
+    return found
+}
+
+fn main() needs Console {
+    var total = 0
+    for round in 0..20 { total += count(5000000) }
+    Console.print("{total}")
+}

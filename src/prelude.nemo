@@ -1,0 +1,24 @@
+// Services the runtime provides to `main`. Tests provide their own.
+
+service Console {
+    fn print(line: str)
+    fn read() -> Option[str]
+}
+
+service Clock {
+    fn now() -> int
+    fn sleep(ms: int)
+}
+
+service Files {
+    fn read(path: str) -> Result[str, str]
+    fn write(path: str, text: str) -> Result[nothing, str]
+}
+
+service Random {
+    fn between(lo: int, hi: int) -> int
+}
+
+service Args {
+    fn all() -> [str]
+}

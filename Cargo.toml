@@ -1,0 +1,16 @@
+[package]
+name = "nemo-lang"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Nemo: a small language with ownership, contracts and visible effects"
+repository = "https://github.com/rade-nugroho/nemo-lang"
+
+[[bin]]
+name = "nemo"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+debug = false
