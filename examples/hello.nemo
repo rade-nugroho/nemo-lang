@@ -1,0 +1,6 @@
+fn main() needs Console {
+    Console.print("Halo dari Nemo!")
+    for i in 1..4 {
+        Console.print("{i} x {i} = {i * i}")
+    }
+}

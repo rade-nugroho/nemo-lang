@@ -1,0 +1,78 @@
+// Data, errors as values, and contracts that hold for every caller.
+
+struct Account { owner: str, balance: int }
+
+enum Refusal {
+    NoSuchAccount(str),
+    TooLittleMoney(int),
+}
+
+proved fn withdraw(mut a: Account, amount: int) -> Result[nothing, Refusal]
+    requires amount > 0
+    requires a.balance >= 0
+    ensures a.balance >= 0
+    ensures is_err(result) ==> a.balance == old(a.balance)
+{
+    if a.balance < amount { return Err(Refusal.TooLittleMoney(a.balance)) }
+    a.balance -= amount
+    return Ok()
+}
+
+fn find(accounts: [Account], owner: str) -> Result[int, Refusal]
+    ensures is_err(result) || len(accounts) > 0
+{
+    for i in 0..len(accounts) {
+        if accounts[i].owner == owner { return Ok(i) }
+    }
+    return Err(Refusal.NoSuchAccount(copy owner))
+}
+
+fn transfer(mut accounts: [Account], from: str, to: str, amount: int) -> Result[nothing, Refusal]
+    requires amount > 0
+{
+    let a = find(accounts, from)?
+    let b = find(accounts, to)?
+    withdraw(mut accounts[a], amount)?
+    accounts[b].balance += amount
+    return Ok()
+}
+
+fn describe(r: Result[nothing, Refusal]) -> str {
+    match r {
+        Ok => { return "done" }
+        Err(e) => {
+            match e {
+                NoSuchAccount(name) => { return "nobody here is called {name}" }
+                TooLittleMoney(have) => { return "only {have} left" }
+            }
+        }
+    }
+}
+
+fn main() needs Console {
+    var accounts = [
+        Account { owner: "Marlin", balance: 100 },
+        Account { owner: "Dory", balance: 5 },
+    ]
+    Console.print(describe(transfer(mut accounts, "Marlin", "Dory", 30)))
+    Console.print(describe(transfer(mut accounts, "Dory", "Marlin", 500)))
+    Console.print(describe(transfer(mut accounts, "Dory", "Bruce", 1)))
+    for a in accounts { Console.print("{a.owner}: {a.balance}") }
+}
+
+fn total(accounts: [Account]) -> int {
+    var sum = 0
+    for a in accounts { sum += a.balance }
+    return sum
+}
+
+test "a transfer never makes or loses money"(x: int, y: int, amount: int)
+    requires 0 <= x && x <= 1000000
+    requires 0 <= y && y <= 1000000
+    requires amount > 0
+{
+    var accounts = [Account { owner: "a", balance: x }, Account { owner: "b", balance: y }]
+    let _ = transfer(mut accounts, "a", "b", amount)
+    assert total(accounts) == x + y
+    assert accounts[0].balance >= 0
+}

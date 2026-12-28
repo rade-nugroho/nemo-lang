@@ -1,0 +1,80 @@
+// Tasks live inside a `scope`, which waits for all of them. A task cannot
+// outlive what it borrows, and two tasks cannot change the same value.
+
+fn is_prime(n: int) -> bool {
+    if n < 2 { return false }
+    var d = 2
+    while d <= n / d
+        invariant d >= 2
+    {
+        if n % d == 0 { return false }
+        d += 1
+    }
+    return true
+}
+
+fn worker(jobs: Chan[int], found: Chan[int]) {
+    while true {
+        match recv(jobs) {
+            Some(n) => {
+                if is_prime(n) { send(found, n) }
+            }
+            None => { break }
+        }
+    }
+}
+
+fn feed(jobs: Chan[int], limit: int) {
+    for n in 0..limit { send(jobs, n) }
+    close(jobs)
+}
+
+fn run_all(jobs: Chan[int], found: Chan[int], workers: int, limit: int) {
+    scope {
+        spawn feed(jobs, limit)
+        for i in 0..workers { spawn worker(jobs, found) }
+    }
+    close(found)
+}
+
+fn count(found: Chan[int]) -> int {
+    var total = 0
+    while true {
+        match recv(found) {
+            Some(_) => { total += 1 }
+            None => { break }
+        }
+    }
+    return total
+}
+
+fn primes_below(limit: int, workers: int) -> int
+    requires workers > 0
+{
+    let jobs = chan[int](64)
+    let found = chan[int](64)
+    var total = 0
+    scope {
+        spawn run_all(jobs, found, workers, limit)
+        total = count(found)
+    }
+    return total
+}
+
+fn main() needs Console, Clock {
+    let start = Clock.now()
+    Console.print("primes below 20000: {primes_below(20000, 4)}")
+    let took = Clock.now() - start
+    Console.print(if_quick(took))
+}
+
+fn if_quick(ms: int) -> str {
+    if ms < 5000 { return "that was quick" }
+    return "that took {ms} ms"
+}
+
+test "the answer does not depend on the number of workers"(workers: int)
+    requires 1 <= workers && workers <= 8
+{
+    assert primes_below(100, workers) == 25
+}

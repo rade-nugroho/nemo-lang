@@ -1,0 +1,69 @@
+// `proved` means the compiler proved every contract and every index, for all
+// inputs. None of those checks is left in the program.
+
+proved fn first_at_least(xs: [int], want: int) -> int
+    ensures 0 <= result && result <= len(xs)
+{
+    var lo = 0
+    var hi = len(xs)
+    while lo < hi
+        invariant 0 <= lo && lo <= hi && hi <= len(xs)
+    {
+        let mid = lo + (hi - lo) / 2
+        if xs[mid] < want {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    return lo
+}
+
+proved fn largest(xs: [int]) -> int
+    requires len(xs) > 0
+    ensures result >= xs[0]
+{
+    var best = xs[0]
+    for i in 1..len(xs)
+        invariant best >= xs[0]
+    {
+        if xs[i] > best { best = xs[i] }
+    }
+    return best
+}
+
+fn sort(mut xs: [int]) {
+    for i in 1..len(xs) {
+        var j = i
+        while j > 0 && xs[j - 1] > xs[j]
+            invariant 0 <= j && j <= i
+        {
+            swap(mut xs, j - 1, j)
+            j -= 1
+        }
+    }
+}
+
+fn main() needs Console {
+    var xs = [42, 7, 19, 3, 25]
+    sort(mut xs)
+    Console.print("sorted:  {xs}")
+    Console.print("largest: {largest(xs)}")
+    Console.print("first number of at least 20 is at place {first_at_least(xs, 20)}")
+}
+
+test "search finds the first place" {
+    let xs = [1, 3, 3, 8]
+    assert first_at_least(xs, 3) == 1
+    assert first_at_least(xs, 4) == 3
+    assert first_at_least(xs, 9) == 4
+}
+
+test "sorting puts every pair in order"(xs: [int]) {
+    var ys = copy xs
+    sort(mut ys)
+    assert len(ys) == len(xs)
+    for i in 1..len(ys) {
+        assert ys[i - 1] <= ys[i]
+    }
+}
